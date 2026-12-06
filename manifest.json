@@ -1,0 +1,9 @@
+{
+  "name": "APTIS Listening Mastery — 5 Đề",
+  "short_name": "APTIS Listen",
+  "description": "Luyện nghe APTIS thuần thục từng Part (5 đề chính thức, 4 bước thực chất, mẹo ghi nhớ & flashcard từ vựng)",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#2563eb"
+}
