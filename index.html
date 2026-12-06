@@ -176,17 +176,18 @@
         </div>
         <div class="row">
           <button class="btn" onclick="openModal('tips-modal')">💡 Mẹo 14–15</button>
-          <button class="btn" onclick="openVocabModal()">📚 <span id="vocab-badge">0</span></button>
+          <button id="top-vocab-btn" class="btn" onclick="openVocabHub()">📚 <span id="vocab-badge">0</span></button>
           <button class="btn" onclick="openBackupModal()" title="Sao lưu & chuyển máy">⚙️</button>
         </div>
       </div>
 
-      <!-- Part-by-Part Mastery Tabs -->
+      <!-- Part-by-Part Mastery Tabs + Dedicated Vocab Hub -->
       <div class="scroll-x" style="margin-top:8px">
         <button id="ptab-1" class="btn" onclick="switchPart(1)">Part 1 · 5 đề (65 câu)</button>
         <button id="ptab-2" class="btn" onclick="switchPart(2)">Part 2 · 5 đề (20 ý)</button>
         <button id="ptab-3" class="btn" onclick="switchPart(3)">Part 3 · 5 đề (20 ý)</button>
         <button id="ptab-4" class="btn" onclick="switchPart(4)">Part 4 · 5 đề (20 ý)</button>
+        <button id="ptab-vocab" class="btn" onclick="openVocabHub()">📚 Sổ Từ Vựng (<span id="vocab-tab-count">0</span>)</button>
       </div>
     </header>
 
@@ -289,6 +290,7 @@
     const SPEEDS = [0.75, 0.85, 1.0, 1.15, 1.25];
 
     const defaultState = {
+      view: 'practice', // 'practice' | 'vocab'
       part: 1,
       mode: 'tests',
       testNum: 1,
@@ -304,6 +306,14 @@
       mixQs: [],
       mixAns: {},
       mixSubmitted: false,
+      vocabSubTab: 'list', // 'list' | 'flashcard' | 'quiz'
+      vocabFilter: 'all',  // 'all' | 'todo' | 'done'
+      vocabSearch: '',
+      vFcIdx: 0,
+      vFcFlipped: false,
+      vQuiz: [],
+      vQuizAns: {},
+      vQuizDone: false,
       step1Submitted: {},
       step2Checked: {},
       s1Ans: {},
@@ -488,7 +498,7 @@
 
     function updateDock() {
       const dock = document.getElementById('dock');
-      if (state.mode === 'drill' && state.drillTab === 'flashcards') {
+      if (state.view === 'vocab' || (state.mode === 'drill' && state.drillTab === 'flashcards')) {
         dock.classList.add('hidden'); return;
       }
       dock.classList.remove('hidden');
@@ -521,7 +531,8 @@
     }
 
     // Actions
-    function switchPart(p) { player.pause(); currentAudioUrl = null; currentCounted = false; state.part = p; state.qIdx = 0; state.p2Spk = 0; persist(); render(); }
+    function switchPart(p) { player.pause(); currentAudioUrl = null; currentCounted = false; state.view = 'practice'; state.part = p; state.qIdx = 0; state.p2Spk = 0; persist(); render(); }
+    function openVocabHub() { player.pause(); currentAudioUrl = null; currentCounted = false; state.view = 'vocab'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     function switchMode(m) { player.pause(); currentAudioUrl = null; currentCounted = false; state.mode = m; if (m==='drill'&&state.drillTab==='mix'&&!state.mixQs.length) generateMixQuiz(); render(); }
     function switchTest(t) { player.pause(); currentAudioUrl = null; currentCounted = false; state.testNum = t; state.qIdx = 0; state.p2Spk = 0; persist(); render(); }
     function switchStep(s) {
@@ -614,29 +625,27 @@
 
     function openModal(id) { document.getElementById(id).classList.add('open'); }
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-    function openVocabModal() { renderVocabModal(); openModal('vocab-modal'); }
-    function updateVocabBadge() { document.getElementById('vocab-badge').textContent = Object.keys(state.savedVocab).length; }
-
-    function renderVocabModal() {
-      const list = Object.values(state.savedVocab);
-      const el = document.getElementById('vocab-modal-body');
-      if (!list.length) { el.innerHTML = `<div class="sub" style="text-align:center;padding:20px">Chưa lưu từ nào. Vào <b>Bước 3</b> hoặc <b>Flashcard</b> để nạp từ nhé!</div>`; return; }
-      el.innerHTML = list.map(v => `
-        <div class="vocab-item">
-          <div>
-            <div style="font-weight:700">${esc(v.word)} ${state.masteredVocab[v.word] ? '<span class="pill pill-ok">Đã thuộc</span>' : ''}</div>
-            <div class="sub">${esc(v.meaning)} · ${esc(v.source)}</div>
-          </div>
-          <button class="btn" style="color:var(--error)" onclick="toggleSaveVocab('${escA(v.word)}','','')">Xóa</button>
-        </div>
-      `).join('');
+    function openVocabModal() { openVocabHub(); }
+    function updateVocabBadge() {
+      const cnt = Object.keys(state.savedVocab).length;
+      const b1 = document.getElementById('vocab-badge');
+      const b2 = document.getElementById('vocab-tab-count');
+      if (b1) b1.textContent = cnt;
+      if (b2) b2.textContent = cnt;
     }
+    function renderVocabModal() { /* Replaced by full-page Vocabulary Hub */ }
 
     function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function escA(s) { return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
 
     function render() {
-      [1,2,3,4].forEach(p => { document.getElementById(`ptab-${p}`).className = 'btn ' + (state.part === p ? 'btn-active' : ''); });
+      [1,2,3,4].forEach(p => {
+        document.getElementById(`ptab-${p}`).className = 'btn ' + (state.view === 'practice' && state.part === p ? 'btn-active' : '');
+      });
+      const vTab = document.getElementById('ptab-vocab');
+      if (vTab) vTab.className = 'btn ' + (state.view === 'vocab' ? 'btn-active' : '');
+      const topBtn = document.getElementById('top-vocab-btn');
+      if (topBtn) topBtn.className = 'btn ' + (state.view === 'vocab' ? 'btn-active' : '');
       updateVocabBadge(); renderMain(); updateDock();
     }
 
@@ -668,7 +677,256 @@
     }
 
     function renderMain() {
+      if (state.view === 'vocab') {
+        document.getElementById('main').innerHTML = renderVocabHub();
+        return;
+      }
       document.getElementById('main').innerHTML = renderPartHeader() + (state.mode === 'tests' ? renderTestsMode() : renderDrillMode());
+    }
+
+    // =========================================================================
+    // DEDICATED VOCABULARY HUB (Sổ Từ Vựng Đã Lưu + Ôn Tập Flashcard & Trắc nghiệm)
+    // =========================================================================
+    function speakWord(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const clean = String(text).replace(/\([^)]*\)/g, '').trim();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = 'en-GB';
+        u.rate = 0.92;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function addCustomVocab() {
+      const wEl = document.getElementById('custom-vocab-word');
+      const mEl = document.getElementById('custom-vocab-meaning');
+      const word = (wEl?.value || '').trim();
+      const meaning = (mEl?.value || '').trim();
+      if (!word || !meaning) { alert('Bạn nhập đủ Từ tiếng Anh và Nghĩa tiếng Việt nhé!'); return; }
+      state.savedVocab[word] = { word, meaning, source: 'Tự thêm' };
+      persist();
+      updateVocabBadge();
+      renderMain();
+    }
+
+    function toggleSavedMastered(word) {
+      state.masteredVocab[word] = !state.masteredVocab[word];
+      persist();
+      renderMain();
+    }
+
+    function copyAllSavedVocab() {
+      const list = Object.values(state.savedVocab);
+      if (!list.length) return;
+      const txt = list.map((v, i) => `${i+1}. ${v.word} — ${v.meaning} (${v.source})${state.masteredVocab[v.word] ? ' [Đã thuộc]' : ''}`).join('\n');
+      navigator.clipboard?.writeText(txt).then(() => alert(`Đã copy ${list.length} từ vựng! Bạn có thể dán vào Zalo / Ghi chú.`))
+        .catch(() => prompt('Copy danh sách từ vựng:', txt));
+    }
+
+    function generateVocabQuiz() {
+      const saved = Object.values(state.savedVocab);
+      if (!saved.length) { state.vQuiz = []; return; }
+      const allPool = [...saved, ...getAllPart1Vocab()];
+      const shuffled = [...saved].sort(() => Math.random() - 0.5);
+      state.vQuiz = shuffled.map(item => {
+        const distractors = [];
+        const usedMeanings = new Set([item.meaning.toLowerCase()]);
+        const candidates = [...allPool].sort(() => Math.random() - 0.5);
+        for (const c of candidates) {
+          if (distractors.length >= 3) break;
+          const ml = (c.meaning || '').toLowerCase();
+          if (ml && !usedMeanings.has(ml)) {
+            usedMeanings.add(ml);
+            distractors.push(c.meaning);
+          }
+        }
+        const opts = [item.meaning, ...distractors].sort(() => Math.random() - 0.5);
+        return { word: item.word, source: item.source, options: opts, answer: opts.indexOf(item.meaning) };
+      });
+      state.vQuizAns = {};
+      state.vQuizDone = false;
+      renderMain();
+    }
+
+    function renderVocabHub() {
+      const savedList = Object.values(state.savedVocab);
+      const total = savedList.length;
+      const doneCnt = savedList.filter(v => state.masteredVocab[v.word]).length;
+      const todoCnt = total - doneCnt;
+      const pct = total ? Math.round((doneCnt / total) * 100) : 0;
+
+      const summaryCard = `
+        <div class="card">
+          <div class="row between wrap">
+            <div>
+              <strong>📚 Sổ Từ Vựng Đã Lưu & Ôn Tập</strong>
+              <div class="sub">Đã lưu: <b>${total} từ</b> · Đã thuộc: <b style="color:var(--success)">${doneCnt}</b> · Cần ôn: <b style="color:var(--warning)">${todoCnt}</b></div>
+            </div>
+            <div class="row">
+              ${total ? `<button class="btn" onclick="copyAllSavedVocab()">📋 Copy danh sách</button>` : ''}
+              <button class="btn" onclick="switchPart(state.part)">← Quay lại luyện nghe</button>
+            </div>
+          </div>
+          <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+          <div class="scroll-x">
+            <button class="btn ${state.vocabSubTab==='list'?'btn-active':''}" onclick="state.vocabSubTab='list'; renderMain()">📋 Tổng hợp (${total})</button>
+            <button class="btn ${state.vocabSubTab==='flashcard'?'btn-active':''}" onclick="state.vocabSubTab='flashcard'; state.vFcFlipped=false; renderMain()">🃏 Flashcard lật thẻ</button>
+            <button class="btn ${state.vocabSubTab==='quiz'?'btn-active':''}" onclick="state.vocabSubTab='quiz'; generateVocabQuiz();">⚡ Trắc nghiệm nhanh</button>
+          </div>
+        </div>
+      `;
+
+      const addBox = `
+        <div class="card" style="padding:11px 12px;gap:8px">
+          <strong style="font-size:13px">➕ Thêm từ vựng mới vào sổ của bạn</strong>
+          <div class="row wrap">
+            <input id="custom-vocab-word" type="text" placeholder="Từ / cụm tiếng Anh (VD: catch up)" style="flex:1;min-width:140px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);font-size:13px" />
+            <input id="custom-vocab-meaning" type="text" placeholder="Nghĩa tiếng Việt (VD: gặp gỡ tán gẫu)" style="flex:1;min-width:140px;padding:8px 10px;border-radius:9px;border:1px solid var(--border);font-size:13px" />
+            <button class="btn btn-primary" onclick="addCustomVocab()">+ Lưu từ</button>
+          </div>
+        </div>
+      `;
+
+      if (!total) {
+        return summaryCard + addBox + `
+          <div class="card" style="text-align:center;padding:24px;gap:10px">
+            <div style="font-size:28px">📖</div>
+            <strong>Sổ từ vựng của bạn đang trống!</strong>
+            <div class="sub">Bạn có thể bấm <b>+ Lưu</b> ở <b>Bước 3 (Dịch & Nạp từ)</b>, ở mục <b>🔥 Học thuộc lòng 5 Đề</b>, hoặc tự thêm từ ngay ở ô phía trên nhé!</div>
+            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary" onclick="state.view='practice'; state.part=1; state.mode='drill'; state.drillTab='flashcards'; render()">Mở kho 171 từ Part 1 →</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.vocabSubTab === 'flashcard') {
+        let deck = savedList;
+        if (state.vocabFilter === 'todo') deck = deck.filter(v => !state.masteredVocab[v.word]);
+        else if (state.vocabFilter === 'done') deck = deck.filter(v => !!state.masteredVocab[v.word]);
+
+        const filterRow = `
+          <div class="scroll-x">
+            <button class="btn ${state.vocabFilter==='all'?'btn-active':''}" onclick="state.vocabFilter='all'; state.vFcIdx=0; state.vFcFlipped=false; renderMain()">Tất cả (${total})</button>
+            <button class="btn ${state.vocabFilter==='todo'?'btn-active':''}" onclick="state.vocabFilter='todo'; state.vFcIdx=0; state.vFcFlipped=false; renderMain()">🔁 Cần ôn (${todoCnt})</button>
+            <button class="btn ${state.vocabFilter==='done'?'btn-active':''}" onclick="state.vocabFilter='done'; state.vFcIdx=0; state.vFcFlipped=false; renderMain()">✓ Đã thuộc (${doneCnt})</button>
+          </div>
+        `;
+        if (!deck.length) {
+          return summaryCard + filterRow + `<div class="card" style="text-align:center;padding:24px">🎉 Không còn từ nào trong mục này!</div>`;
+        }
+        const idx = ((state.vFcIdx % deck.length) + deck.length) % deck.length;
+        const card = deck[idx];
+        const isDone = !!state.masteredVocab[card.word];
+
+        return summaryCard + filterRow + `
+          <div class="card" style="gap:12px">
+            <div class="row between sub">
+              <span>Thẻ ${idx + 1} / ${deck.length} ${isDone ? '<span class="pill pill-ok">✓ Đã thuộc</span>' : '<span class="pill pill-warn">Cần ôn</span>'}</span>
+              <span>${esc(card.source)}</span>
+            </div>
+            <div class="flashcard" onclick="state.vFcFlipped=!state.vFcFlipped; renderMain()">
+              <div class="flashcard-word">${esc(card.word)}</div>
+              ${state.vFcFlipped
+                ? `<div class="flashcard-meaning">${esc(card.meaning)}</div>`
+                : `<div class="sub">👆 Chạm vào thẻ để lật xem nghĩa tiếng Việt</div>`
+              }
+            </div>
+            <div class="row between wrap">
+              <button class="btn" onclick="state.vFcIdx--; state.vFcFlipped=false; renderMain()">‹ Trước</button>
+              <div class="row">
+                <button class="btn" onclick="speakWord('${escA(card.word)}')">🔊 Nghe đọc</button>
+                <button class="btn btn-warn" onclick="state.masteredVocab['${escA(card.word)}']=false; persist(); state.vFcFlipped=false; state.vFcIdx++; renderMain()">🔁 Chưa thuộc</button>
+                <button class="btn btn-primary" onclick="state.masteredVocab['${escA(card.word)}']=true; persist(); state.vFcFlipped=false; state.vFcIdx++; renderMain()">✓ Đã thuộc</button>
+              </div>
+              <button class="btn" onclick="state.vFcIdx++; state.vFcFlipped=false; renderMain()">Tiếp ›</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.vocabSubTab === 'quiz') {
+        if (!state.vQuiz.length) generateVocabQuiz();
+        let score = 0;
+        state.vQuiz.forEach((q, i) => { if (state.vQuizAns[i] === q.answer) score++; });
+
+        return summaryCard + `
+          <div class="card" style="padding:12px">
+            <div class="row between wrap">
+              <div>
+                <strong>⚡ Trắc nghiệm từ vựng đã lưu (${state.vQuiz.length} câu)</strong>
+                <div class="sub">${state.vQuizDone ? `Kết quả: <b>${score}/${state.vQuiz.length} câu đúng</b>` : 'Chọn nghĩa tiếng Việt đúng cho mỗi từ bạn đã lưu!'}</div>
+              </div>
+              <div class="row">
+                ${!state.vQuizDone ? `<button class="btn btn-primary" onclick="state.vQuizDone=true; renderMain()">Chấm điểm</button>` : ''}
+                <button class="btn" onclick="generateVocabQuiz()">🔀 Trộn lại</button>
+              </div>
+            </div>
+          </div>
+          ${state.vQuiz.map((q, qi) => {
+            const sel = state.vQuizAns[qi];
+            return `
+              <div class="card" style="gap:8px">
+                <div class="row between">
+                  <div><strong>${qi+1}. ${esc(q.word)}</strong> <span class="sub">(${esc(q.source)})</span></div>
+                  <button class="btn" style="padding:4px 8px" onclick="speakWord('${escA(q.word)}')">🔊</button>
+                </div>
+                ${q.options.map((o, oi) => {
+                  let cls = '';
+                  if (state.vQuizDone) {
+                    if (oi === q.answer) cls = 'opt-correct';
+                    else if (sel === oi) cls = 'opt-wrong';
+                  } else if (sel === oi) cls = 'opt-selected';
+                  return `<button class="opt-btn ${cls}" style="padding:9px 11px" onclick="if(!state.vQuizDone){state.vQuizAns[${qi}]=${oi}; renderMain();}"><span class="opt-badge">${['A','B','C','D'][oi]}</span><span>${esc(o)}</span></button>`;
+                }).join('')}
+              </div>
+            `;
+          }).join('')}
+        `;
+      }
+
+      // Default: List view
+      const qStr = (state.vocabSearch || '').toLowerCase();
+      let filtered = savedList.filter(v => {
+        if (state.vocabFilter === 'todo' && state.masteredVocab[v.word]) return false;
+        if (state.vocabFilter === 'done' && !state.masteredVocab[v.word]) return false;
+        if (qStr && !v.word.toLowerCase().includes(qStr) && !v.meaning.toLowerCase().includes(qStr)) return false;
+        return true;
+      });
+
+      return summaryCard + addBox + `
+        <div class="card" style="padding:10px 12px;gap:8px">
+          <input type="text" value="${esc(state.vocabSearch)}" oninput="state.vocabSearch=this.value; renderMain()" placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..." style="width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border);font-size:13px" />
+          <div class="scroll-x">
+            <button class="btn ${state.vocabFilter==='all'?'btn-active':''}" onclick="state.vocabFilter='all'; renderMain()">Tất cả (${total})</button>
+            <button class="btn ${state.vocabFilter==='todo'?'btn-active':''}" onclick="state.vocabFilter='todo'; renderMain()">🔁 Cần ôn (${todoCnt})</button>
+            <button class="btn ${state.vocabFilter==='done'?'btn-active':''}" onclick="state.vocabFilter='done'; renderMain()">✓ Đã thuộc (${doneCnt})</button>
+          </div>
+        </div>
+        ${filtered.length ? filtered.map(v => {
+          const done = !!state.masteredVocab[v.word];
+          return `
+            <div class="card" style="padding:11px 12px;gap:6px">
+              <div class="row between wrap">
+                <div style="min-width:0">
+                  <div class="row">
+                    <strong style="font-size:15px">${esc(v.word)}</strong>
+                    <button class="btn" style="padding:3px 7px" onclick="speakWord('${escA(v.word)}')" title="Nghe phát âm">🔊</button>
+                  </div>
+                  <div style="color:var(--primary);font-weight:600;margin-top:2px">${esc(v.meaning)}</div>
+                  <div class="sub">${esc(v.source)}</div>
+                </div>
+                <div class="row">
+                  <button class="btn ${done?'btn-success':''}" style="padding:5px 9px" onclick="toggleSavedMastered('${escA(v.word)}')">${done?'✓ Đã thuộc':'☆ Đánh dấu thuộc'}</button>
+                  <button class="btn" style="padding:5px 8px;color:var(--error)" onclick="toggleSaveVocab('${escA(v.word)}','','')">✕</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') : `<div class="card" style="text-align:center;padding:20px" class="sub">Không tìm thấy từ nào khớp bộ lọc.</div>`}
+      `;
     }
 
     function renderTestsMode() {
